@@ -1,0 +1,51 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patch en lecture</title>
+<style>
+:root{--bg:#ecedee;--panel:#fff;--line:#d2d4d8;--txt:#1c1d20;--dim:#5b5f67;--acc:#17824a;--new:#ddf3e6;--chg:#fbf0dc;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt)}
+header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:2}
+h1{font-size:17px;margin:0;flex:1}#st{font-size:13px;color:var(--dim)}#st.ok::before{content:"● ";color:var(--acc)}#st.off::before{content:"● ";color:#c2362f}
+nav{display:flex;gap:6px;padding:10px 14px}nav button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;font:inherit;color:var(--txt)}nav button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{padding:0 14px 30px;overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);min-width:520px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);background:#f4f4f5}
+tr.n td{background:var(--new)}tr.c td{background:var(--chg)}.x{font-size:13px;color:var(--dim);margin:8px 0}p.empty{color:var(--dim)}
+@media print{header #st,nav{display:none}body{background:#fff}main{overflow:visible}tr.n td,tr.c td{background:none}}
+</style></head><body>
+<header><h1 id="t">Patch en lecture</h1><span id="st" class="off">connexion…</span></header>
+<nav id="nav"></nav><main id="m"><p class="empty">Chargement…</p></main>
+<script src="config.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), token = location.hash.slice(1), L = window.LECTURE || {};
+  const TABS = { patch: ['Patch', ['line', 'N°'], ['source', 'Source'], ['mic', 'Micro'], ['stand', 'Pied'], ['name', 'Nom'], ['notes', 'Notes']], sorties: ['Sorties', ['line', 'N°'], ['dest', 'Destination'], ['bus', 'Bus'], ['gear', 'Matériel'], ['notes', 'Notes']], groupes: ['Groupes', ['name', 'Groupe'], ['note', 'Note']] };
+  let ver = -1, last = {}, tab = '', snap = null;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = (k, s) => k === 'patch' ? s.ins : k === 'sorties' ? s.outs : s.groups;
+  function render(flash) {
+    const keys = Object.keys(TABS).filter(k => rows(k, snap)); if (!keys.includes(tab)) tab = keys[0];
+    $('nav').innerHTML = keys.length > 1 ? keys.map(k => `<button aria-pressed="${k === tab}" data-k="${k}">${TABS[k][0]}</button>`).join('') : '';
+    if (!tab) { $('m').innerHTML = '<p class="empty">Rien à afficher.</p>'; return; }
+    const [, ...cols] = TABS[tab], rs = rows(tab, snap) || [], old = last[tab] || {}, gone = Object.keys(old).filter(id => !rs.some(r => r.id == id));
+    let h = '<table><thead><tr>' + cols.map(c => `<th>${c[1]}</th>`).join('') + '</tr></thead><tbody>';
+    for (const r of rs) { const prev = old[r.id], cls = !flash || !Object.keys(old).length ? '' : !prev ? 'n' : JSON.stringify(prev) !== JSON.stringify(r) ? 'c' : ''; h += `<tr class="${cls}">` + cols.map(c => `<td>${esc(r[c[0]])}</td>`).join('') + '</tr>'; }
+    h += '</tbody></table>' + (flash && gone.length ? `<p class="x">${gone.length} ligne(s) retirée(s) depuis la dernière mise à jour.</p>` : '') + (flash && rs.some((r, i) => document.querySelector('tr.n,tr.c')) ? '<p class="x">Vert : ajouté · Orange : modifié (depuis la mise à jour précédente).</p>' : '');
+    $('m').innerHTML = h;
+    last[tab] = Object.fromEntries(rs.map(r => [r.id, r]));
+  }
+  $('nav').onclick = e => { const k = e.target.dataset?.k; if (k) { tab = k; render(false); } };
+  async function get() {
+    if (window.__readerGet) return window.__readerGet(token, ver);
+    const r = await fetch(L.url + '/rest/v1/rpc/sd_share_get', { method: 'POST', headers: { apikey: L.key, 'content-type': 'application/json' }, body: JSON.stringify({ p_token: token, p_since: ver }) });
+    if (!r.ok) throw new Error(r.status); return r.json();
+  }
+  async function tick() {
+    try {
+      const d = await get();
+      if (d === null) { $('st').className = 'off'; $('st').textContent = 'Lien supprimé'; $('m').innerHTML = '<p class="empty">Ce lien n\'existe plus.</p>'; return; }
+      $('st').className = 'ok'; $('st').textContent = 'En direct · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (!d.same) { const first = ver < 0; ver = d.version; snap = d.snap; $('t').textContent = d.name || snap.name || 'Patch en lecture'; document.title = $('t').textContent; if (!first) for (const k of Object.keys(TABS)) if (k !== tab && rows(k, snap)) { /* l'onglet caché garde son état précédent */ } render(!first); if (first) for (const k of Object.keys(TABS)) if (rows(k, snap)) last[k] = Object.fromEntries(rows(k, snap).map(r => [r.id, r])); }
+    } catch { $('st').className = 'off'; $('st').textContent = 'Hors ligne : dernière version affichée'; }
+    setTimeout(tick, 3000);
+  }
+  window.Reader = { start: tick }; if (!window.__DEMO) tick();
+})();
+</script></body></html>
