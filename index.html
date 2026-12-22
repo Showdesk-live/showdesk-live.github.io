@@ -2,8 +2,8 @@
 <style>
 :root{--bg:#ecedee;--panel:#fff;--line:#d2d4d8;--txt:#1c1d20;--dim:#5b5f67;--acc:#17824a;--new:#ddf3e6;--chg:#fbf0dc;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt)}
-header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:2}
-h1{font-size:17px;margin:0;flex:1}#st{font-size:13px;color:var(--dim)}#st.ok::before{content:"● ";color:var(--acc)}#st.off::before{content:"● ";color:#c2362f}
+header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:nowrap;z-index:2}
+h1{font-size:17px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#st{white-space:nowrap}#st{font-size:13px;color:var(--dim)}#st.ok::before{content:"● ";color:var(--acc)}#st.off::before{content:"● ";color:#c2362f}
 nav{display:flex;gap:6px;padding:10px 14px}nav button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;font:inherit;color:var(--txt)}nav button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 main{padding:0 14px 30px;overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);min-width:520px}
 th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);background:#f4f4f5}
@@ -12,7 +12,7 @@ tr.n td{background:var(--new)}tr.c td{background:var(--chg)}.x{font-size:13px;co
 </style></head><body>
 <header><h1 id="t">Patch en lecture</h1><span id="st" class="off">connexion…</span></header>
 <nav id="nav"></nav><main id="m"><p class="empty">Chargement…</p></main>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id), token = location.hash.slice(1), L = window.LECTURE || {};
@@ -41,9 +41,9 @@ tr.n td{background:var(--new)}tr.c td{background:var(--chg)}.x{font-size:13px;co
     try {
       const d = await get();
       if (d === null) { $('st').className = 'off'; $('st').textContent = 'Lien supprimé'; $('m').innerHTML = '<p class="empty">Ce lien n\'existe plus.</p>'; return; }
-      $('st').className = 'ok'; $('st').textContent = 'En direct · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      $('st').className = 'ok'; $('st').textContent = 'En direct · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       if (!d.same) { const first = ver < 0; ver = d.version; snap = d.snap; $('t').textContent = d.name || snap.name || 'Patch en lecture'; document.title = $('t').textContent; if (!first) for (const k of Object.keys(TABS)) if (k !== tab && rows(k, snap)) { /* l'onglet caché garde son état précédent */ } render(!first); if (first) for (const k of Object.keys(TABS)) if (rows(k, snap)) last[k] = Object.fromEntries(rows(k, snap).map(r => [r.id, r])); }
-    } catch { $('st').className = 'off'; $('st').textContent = 'Hors ligne : dernière version affichée'; }
+    } catch { $('st').className = 'off'; $('st').textContent = 'Hors ligne'; }
     setTimeout(tick, 3000);
   }
   window.Reader = { start: tick }; if (!token && !window.__readerGet) { $('st').textContent = ''; $('m').innerHTML = '<p class="empty">Ouvre le lien complet reçu (avec le code à la fin).</p>'; } else tick();
