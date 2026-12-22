@@ -46,6 +46,6 @@ tr.n td{background:var(--new)}tr.c td{background:var(--chg)}.x{font-size:13px;co
     } catch { $('st').className = 'off'; $('st').textContent = 'Hors ligne : dernière version affichée'; }
     setTimeout(tick, 3000);
   }
-  window.Reader = { start: tick }; if (!window.__DEMO) tick();
+  window.Reader = { start: tick }; if (!token && !window.__readerGet) { $('st').textContent = ''; $('m').innerHTML = '<p class="empty">Ouvre le lien complet reçu (avec le code à la fin).</p>'; } else tick();
 })();
 </script></body></html>
